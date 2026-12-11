@@ -56,3 +56,29 @@ describe('automation checks (D110)', () => {
     expect(run.events.some((e) => e.type === 'done')).toBe(false);
   });
 });
+
+describe('checks run in a POSIX shell, Git Bash on Windows (D171)', () => {
+  it('runs shell syntax such as { …; }, $(…), [ … ] and grep', async () => {
+    const { done } = check(
+      `{ [ -n "$(echo ready)" ] && echo "branch main" | grep -qE 'main( |$)'; } && echo passed`,
+    );
+    const result = await done;
+    expect(result).toMatchObject({ status: 'succeeded' });
+    expect(result.output).toContain('passed');
+  });
+
+  it('fails with the command and its exit code when the shell command fails', async () => {
+    const result = await check(`[ -n "" ] || exit 7`).done;
+    expect(result.status).toBe('failed');
+    expect(result.reason).toContain('failed with exit code 7');
+  });
+});
+
+describe('a git fetch inside a check (D171)', () => {
+  it('explains that Worklyn already fetched when git asks for a sign-in', async () => {
+    const result = await check(
+      `echo "fatal: could not read Username for 'http://127.0.0.1:5690': No such file" >&2; exit 128`,
+    ).done;
+    expect(result.reason).toContain('leave out git fetch');
+  });
+});
